@@ -6,7 +6,9 @@ import { Upload, Loader2, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 
-const API_BASE_URL = "http://127.0.0.1:8000"
+// ✅ Use your Hugging Face Space backend instead of localhost
+// const API_BASE_URL = "http://127.0.0.1:8000"
+const API_BASE_URL = "https://pranaykarvi-pneumonia.hf.space"
 
 interface UploadProps {
   // UPDATED: The 'gradcamUrl' parameter now correctly accepts 'string | null'
