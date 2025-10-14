@@ -7,11 +7,11 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 
 // ✅ Use your Hugging Face Space backend instead of localhost
-// const API_BASE_URL = "http://127.0.0.1:8000"
+//const API_BASE_URL = "http://127.0.0.1:8000"
 const API_BASE_URL = "https://pranaykarvi-pneumonia.hf.space"
 
 interface UploadProps {
-  // UPDATED: The 'gradcamUrl' parameter now correctly accepts 'string | null'
+  // The 'gradcamUrl' parameter now correctly accepts 'string | null'
   onResult: (label: string, confidence: string, gradcamUrl: string | null, model: string) => void
   onNewUpload: () => void
   setIsLoading: (isLoading: boolean) => void
@@ -66,7 +66,8 @@ export default function FileUpload({ onResult, onNewUpload, setIsLoading }: Uplo
     formData.append("file", selectedFile)
 
     try {
-      const res = await fetch(`${API_BASE_URL}/predict/?model=ensemble`, {
+      // Request gradcam explicitly with gradcam=true
+      const res = await fetch(`${API_BASE_URL}/predict/?model=ensemble&gradcam=true`, {
         method: "POST",
         body: formData,
       })
@@ -77,15 +78,23 @@ export default function FileUpload({ onResult, onNewUpload, setIsLoading }: Uplo
       }
 
       const data = await res.json()
-      const { label, confidence, gradcam_path } = data
 
-      // --- THE CORE FIX IS HERE ---
-      // We check if gradcam_path is a valid string. If not, we set the URL to null.
-      const fullGradcamUrl = (gradcam_path && typeof gradcam_path === 'string')
-        ? `${API_BASE_URL}${gradcam_path}`
-        : null
+      // Backend returns: predicted_class, confidence (float), gradcam_base64, model_used
+      const predicted = data.predicted_class ?? data.label ?? null
+      const confidenceRaw = typeof data.confidence === "number" ? data.confidence : (parseFloat(data.confidence) || 0)
+      const modelUsed = data.model_used ?? data.model ?? "Ensemble"
+      const gradcamBase64 = data.gradcam_base64 ?? null
 
-      onResult(label, `${(confidence * 100).toFixed(2)}%`, fullGradcamUrl, "Ensemble")
+      // Convert base64 to data URI for easy display in <img>
+      const fullGradcamUrl =
+        gradcamBase64 && typeof gradcamBase64 === "string" && gradcamBase64.length > 0
+          ? `data:image/png;base64,${gradcamBase64}`
+          : null
+
+      // Format confidence as percentage string
+      const confidencePercent = `${(confidenceRaw * 100).toFixed(2)}%`
+
+      onResult(predicted ?? "Unknown", confidencePercent, fullGradcamUrl, modelUsed)
 
     } catch (err: any) {
       console.error("Upload error:", err)
